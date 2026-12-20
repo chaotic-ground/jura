@@ -1,0 +1,2 @@
+# Build output is gitignored and not ours to format or validate.
+exclude = ["target/**"]

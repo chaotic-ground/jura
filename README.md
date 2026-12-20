@@ -1,59 +1,23 @@
 # Jura
 
-Jura is an experimental package manager for [Amber].
+Jura is a dependency manager for [Amber](https://github.com/amber-lang/amber).
+It is being rewritten in Rust; the earlier Amber implementation is in the history and the tags.
 
-> [!CAUTION]
-> Jura uses the symbolic links, so it shouldn't be functional on Windows.
+Planned for the first release:
 
-## Example
+- Dependencies declared in `Jura.toml` by branch, tag or commit, and pinned in `Jura.lock`.
+- Transitive dependencies, read from each dependency's own `Jura.toml`.
+- Imports written as `github.com/owner/repo/path/file.ab` resolve the same way
+  in a library's own checkout and where it is installed as a dependency.
 
-Create `example.ab` file with the following content:
+## Usage
 
-```ab
-import { file_globstar } from "github.com/lens0021/amber-snippets/main.ab"
-
-echo trust file_globstar("**/*.ab")
-```
-
-The form of path following `from` is `github.com/{repository_owner}/{repository}/{path_to_file}/{file}`.
-(Currently, only the public repositories on github.com are supported)
-
-And create `Jura.toml` file with the following content:
-
-```toml
-[dependencies]
-"github.com/lens0021/amber-snippets" = "main"
-```
-
-Then, run the Jura
-
-```bash
+```sh
 jura init
-jura install
 ```
 
-Now you can run your script.
+`jura init` adds the vendor directory and the links Jura creates to `.gitignore`.
 
-```bash
-amber run example.ab
-```
+## License
 
-## Installation
-
-Download the [`jura`](./jura) file to one of your `$PATH`s.
-
-## How?
-
-Jura downloads the requested packages and creates symbolic links to them, so that Amber treats the symbolic linked files as ordinary amber files.
-So, the downloaded files and symbolic links in your working directory should be listed in your `.gitignore` file. You can do this with `jura init`
-
-## Build from source
-
-```bash
-jura install
-amber build src/jura.ab jura
-```
-
-Jura is required to build Jura. Use the committed jura file.
-
-[amber]: https://github.com/amber-lang/amber
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
