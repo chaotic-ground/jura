@@ -4,3 +4,5 @@ pub mod imports;
 pub mod init;
 pub mod lock;
 pub mod manifest;
+pub mod resolve;
+pub mod source;
