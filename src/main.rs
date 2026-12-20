@@ -2,8 +2,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use std::path::Path;
+
+use jura::edit::{self, Section};
 use jura::install::{self, Options};
 use jura::link::Mode;
+use jura::manifest::{GitRef, Name};
+use jura::resolve::Update;
 use jura::source::GitSource;
 
 /// A dependency manager for Amber.
@@ -37,6 +42,33 @@ enum Command {
         #[arg(long)]
         copy: bool,
     },
+    /// Add a dependency to `Jura.toml` and install.
+    Add {
+        /// The package and ref, such as github.com/lens0021/amber-snippets@main.
+        spec: String,
+        /// The ref is a branch.
+        #[arg(long, group = "kind")]
+        branch: bool,
+        /// The ref is a tag.
+        #[arg(long, group = "kind")]
+        tag: bool,
+        /// The ref is a commit.
+        #[arg(long, group = "kind")]
+        rev: bool,
+        /// Add it to [dev-dependencies].
+        #[arg(long)]
+        dev: bool,
+    },
+    /// Remove a dependency from `Jura.toml` and install.
+    Remove {
+        /// The package, such as github.com/lens0021/amber-snippets.
+        name: String,
+    },
+    /// Move packages to the newest commit of their refs and install.
+    Update {
+        /// The packages to update; all of them if none are named.
+        names: Vec<String>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -57,6 +89,15 @@ fn main() -> ExitCode {
             };
             install(&path, &options)
         }
+        Command::Add {
+            spec,
+            branch,
+            tag,
+            rev,
+            dev,
+        } => add(&spec, [branch, tag, rev], dev),
+        Command::Remove { name } => remove(&name),
+        Command::Update { names } => update(&names),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -67,7 +108,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn install(path: &std::path::Path, options: &Options) -> miette::Result<()> {
+fn install(path: &Path, options: &Options) -> miette::Result<()> {
     let cache = GitSource::default_cache()
         .ok_or_else(|| miette::miette!("cannot find a cache directory for git clones"))?;
     let report = install::run(path, options, &mut GitSource::new(cache))?;
@@ -92,4 +133,72 @@ fn install(path: &std::path::Path, options: &Options) -> miette::Result<()> {
         report.packages, report.links
     );
     Ok(())
+}
+
+/// Runs `change` on the manifest, then installs; restores the manifest and lockfile on failure.
+fn edit_and_install(change: impl FnOnce(&Path) -> Result<(), edit::Error>) -> miette::Result<()> {
+    let manifest = edit::manifest_path(Path::new("."));
+    let lockfile = manifest.with_file_name(jura::lock::FILE_NAME);
+    let saved: Vec<_> = [&manifest, &lockfile]
+        .into_iter()
+        .map(|path| (path.clone(), std::fs::read(path).ok()))
+        .collect();
+    let result = change(&manifest)
+        .map_err(miette::Report::new)
+        .and_then(|()| install(Path::new("."), &Options::default()));
+    if result.is_err() {
+        for (path, bytes) in saved {
+            let _ = match bytes {
+                Some(bytes) => std::fs::write(&path, bytes),
+                None => std::fs::remove_file(&path),
+            };
+        }
+    }
+    result
+}
+
+fn add(spec: &str, [branch, tag, rev]: [bool; 3], dev: bool) -> miette::Result<()> {
+    let kind: Option<fn(String) -> GitRef> = if branch {
+        Some(GitRef::Branch)
+    } else if tag {
+        Some(GitRef::Tag)
+    } else if rev {
+        Some(GitRef::Rev)
+    } else {
+        None
+    };
+    let (name, git_ref) = edit::parse_spec(spec, kind)?;
+    let section = if dev {
+        Section::DevDependencies
+    } else {
+        Section::Dependencies
+    };
+    edit_and_install(|path| edit::add(path, section, &name, &git_ref))
+}
+
+fn remove(name: &str) -> miette::Result<()> {
+    let name = parse_name(name)?;
+    edit_and_install(|path| edit::remove(path, &name))
+}
+
+fn update(names: &[String]) -> miette::Result<()> {
+    let update = if names.is_empty() {
+        Update::Everything
+    } else {
+        Update::Only(
+            names
+                .iter()
+                .map(|n| parse_name(n))
+                .collect::<miette::Result<_>>()?,
+        )
+    };
+    let options = Options {
+        update,
+        ..Options::default()
+    };
+    install(Path::new("."), &options)
+}
+
+fn parse_name(text: &str) -> miette::Result<Name> {
+    Name::parse(text).ok_or_else(|| miette::Report::new(edit::Error::Name(text.to_owned())))
 }
