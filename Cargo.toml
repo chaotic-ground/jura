@@ -25,6 +25,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
 thiserror = "2.0.21"
 toml = "1.2.3"
+toml_edit = "0.25.22"
 tree-sitter = "0.27"
 # Not on crates.io yet; pinned to a commit so a grammar change is a reviewed bump. The version
 # keeps cargo-deny from reading the git source as a wildcard.

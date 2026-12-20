@@ -45,6 +45,13 @@ When two packages need different commits of a third, both are kept and Jura warn
 - `--strict` fails if a package is needed at more than one commit.
 - `--copy` copies packages instead of linking them. Links are directory junctions on Windows.
 
+Other commands:
+
+- `jura add github.com/owner/repo@ref` adds a dependency and installs.
+  `--tag`, `--branch` or `--rev` says what the ref is; `--dev` adds it to `[dev-dependencies]`.
+- `jura remove github.com/owner/repo` removes it and installs.
+- `jura update [packages…]` moves packages, or all of them, to the newest commit of their refs.
+
 ## License
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
