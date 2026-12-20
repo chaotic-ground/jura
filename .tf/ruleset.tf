@@ -51,6 +51,8 @@ resource "github_repository_ruleset" "default" {
       dynamic "required_check" {
         for_each = [
           "actionlint",
+          "amber (newest)",
+          "amber (oldest)",
           "clippy",
           "no-long-comments",
           "repository-only",
