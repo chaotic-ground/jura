@@ -38,3 +38,33 @@ jobs:
           MSRV="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
           rustup toolchain install "$MSRV" --profile minimal
           cargo "+$MSRV" check --all-targets --locked
+
+  # Installs a project and runs it with each supported Amber; tests/amber.rs is ignored by default.
+  amber:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        amber: [oldest, newest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+
+      # The newest Amber lives in .tool-versions, where updatecli bumps it.
+      - id: version
+        env:
+          WHICH: ${{ matrix.amber }}
+        run: |
+          if [ "$WHICH" = oldest ]; then
+            echo "amber=0.5.1-alpha" >> "$GITHUB_OUTPUT"
+          else
+            echo "amber=$(awk '$1 == "amber" { print $2 }' .tool-versions)" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: lens0021/setup-amber@8d238a8b042c54dc73f555fa5f25948311f5a126  # v2.3.0
+        with:
+          amber-version: ${{ steps.version.outputs.amber }}
+
+      - run: AMBER="$(command -v amber)" cargo test --locked --test amber -- --ignored
