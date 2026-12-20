@@ -12,11 +12,38 @@ Planned for the first release:
 
 ## Usage
 
-```sh
-jura init
+Declare dependencies in `Jura.toml`:
+
+```toml
+[dependencies]
+"github.com/lens0021/amber-snippets" = "main"     # a branch or a tag
+"github.com/owner/repo" = { tag = "v1.0.0" }     # or { branch = "…" }, { rev = "…" }
 ```
 
-`jura init` adds the vendor directory and the links Jura creates to `.gitignore`.
+Import their files by the package name and the path inside it:
+
+```ab
+import { file_globstar } from "github.com/lens0021/amber-snippets/main.ab"
+```
+
+Then run:
+
+```sh
+jura init      # once: add the vendor directory and links to .gitignore
+jura install   # fetch, write Jura.lock, and link
+amber run main.ab
+```
+
+`jura install` fetches each package with git, reads the package's own `Jura.toml`, and pins every
+commit in `Jura.lock`, which you commit. Later runs keep the locked commits.
+Packages are kept in `.jurassic_park/` by host, owner, repository and commit.
+Next to each file that imports a package, Jura links `github.com/owner/repo` to it,
+including inside packages, so Amber finds it by the import path alone.
+When two packages need different commits of a third, both are kept and Jura warns.
+
+- `--locked` fails if `Jura.lock` is missing or would change, for CI.
+- `--strict` fails if a package is needed at more than one commit.
+- `--copy` copies packages instead of linking them. Links are directory junctions on Windows.
 
 ## License
 
