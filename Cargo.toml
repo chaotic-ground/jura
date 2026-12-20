@@ -11,10 +11,14 @@ categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
+ignore = "0.4.35"
 miette = { version = "7.6.0", features = ["fancy"] }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
 toml = "1.2.3"
+tree-sitter = "0.27"
+# Not on crates.io yet; pinned to a commit so a grammar change is a reviewed bump.
+tree-sitter-amber = { git = "https://github.com/amber-lang/tree-sitter-amber", rev = "258055584785afd219e36a6497141ebe7230c11a" }
 
 [dev-dependencies]
 tempfile = "3.27.0"
