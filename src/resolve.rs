@@ -58,6 +58,8 @@ impl Update {
 #[derive(Debug)]
 pub struct Resolution {
     pub lockfile: Lockfile,
+    /// The revision each of the manifest's own dependencies resolved to.
+    pub roots: BTreeMap<Name, String>,
     /// The packages that resolved to more than one revision, with those revisions.
     pub duplicates: BTreeMap<Name, BTreeSet<String>>,
 }
@@ -68,14 +70,14 @@ pub fn package_dir(vendor: &Path, name: &Name, rev: &str) -> PathBuf {
     vendor.join(name.as_str()).join(rev)
 }
 
-/// `sha256:` and a digest of every file's path, kind and content under `dir`.
+/// `sha256:` and a digest of the path, kind and content of every file under `dir` but `skip`.
 ///
 /// # Errors
 ///
 /// Fails when a file cannot be read.
-pub fn checksum(dir: &Path) -> io::Result<String> {
+pub fn checksum(dir: &Path, skip: &BTreeSet<PathBuf>) -> io::Result<String> {
     let mut files = Vec::new();
-    list(dir, dir, &mut files)?;
+    list(dir, dir, skip, &mut files)?;
     files.sort();
     let mut hasher = Sha256::new();
     for relative in files {
@@ -100,12 +102,20 @@ pub fn checksum(dir: &Path) -> io::Result<String> {
     Ok(format!("sha256:{}", hex::encode(hasher.finalize())))
 }
 
-fn list(root: &Path, dir: &Path, files: &mut Vec<String>) -> io::Result<()> {
+fn list(
+    root: &Path,
+    dir: &Path,
+    skip: &BTreeSet<PathBuf>,
+    files: &mut Vec<String>,
+) -> io::Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
+        if skip.contains(&entry.path()) {
+            continue;
+        }
         let kind = entry.file_type()?;
         if kind.is_dir() {
-            list(root, &entry.path(), files)?;
+            list(root, &entry.path(), skip, files)?;
         } else {
             let relative = entry.path().strip_prefix(root).map_or_else(
                 |_| entry.path().to_string_lossy().into_owned(),
@@ -122,11 +132,12 @@ struct Resolver<'a> {
     update: &'a Update,
     source: &'a mut dyn Source,
     vendor: &'a Path,
+    skip: &'a BTreeSet<PathBuf>,
     revs: HashMap<(Name, String), String>,
     packages: BTreeMap<(Name, String), lock::Package>,
 }
 
-/// Resolves the whole dependency graph of `manifest`, writing package files under `vendor`.
+/// Resolves the dependency graph of `manifest` into `vendor`; checksums leave out `skip`.
 ///
 /// # Errors
 ///
@@ -138,12 +149,14 @@ pub fn resolve(
     update: &Update,
     source: &mut dyn Source,
     vendor: &Path,
+    skip: &BTreeSet<PathBuf>,
 ) -> Result<Resolution, Error> {
     let mut resolver = Resolver {
         previous,
         update,
         source,
         vendor,
+        skip,
         revs: HashMap::new(),
         packages: BTreeMap::new(),
     };
@@ -151,8 +164,9 @@ pub fn resolve(
         .then_some(&manifest.dev_dependencies)
         .into_iter()
         .flatten();
+    let mut roots = BTreeMap::new();
     for (name, git_ref) in manifest.dependencies.iter().chain(dev_deps) {
-        resolver.package(name, git_ref)?;
+        roots.insert(name.clone(), resolver.package(name, git_ref)?);
     }
     let mut duplicates: BTreeMap<Name, BTreeSet<String>> = BTreeMap::new();
     for (name, rev) in resolver.packages.keys() {
@@ -167,6 +181,7 @@ pub fn resolve(
             version: lock::VERSION,
             packages: resolver.packages.into_values().collect(),
         },
+        roots,
         duplicates,
     })
 }
@@ -208,7 +223,7 @@ impl Resolver<'_> {
             path: dir.clone(),
             source,
         };
-        let sum = checksum(&dir).map_err(io)?;
+        let sum = checksum(&dir, self.skip).map_err(io)?;
         let expected = locked.and_then(|package| package.checksum.as_ref());
         if expected.is_some_and(|expected| *expected != sum) {
             return Err(Error::Modified {
