@@ -164,3 +164,34 @@ fn copies_instead_of_linking() {
     let again = install(&f, &project, &copy).unwrap();
     assert!(!again.lockfile_written);
 }
+
+#[test]
+fn follows_imports_into_packages_and_skips_the_rest() {
+    let (f, project) = setup();
+    commit(
+        &f.remotes,
+        "example.com/x/b",
+        &[
+            (
+                "b.ab",
+                "import { inner } from \"lib/inner.ab\"\npub fun b() {\n    inner()\n}\n",
+            ),
+            (
+                "lib/inner.ab",
+                "import { c } from \"example.com/x/c/c.ab\"\npub fun inner() {\n    c()\n}\n",
+            ),
+            // A test importing a dev-dependency the project never installs.
+            (
+                "test.ab",
+                "import { t } from \"example.com/x/testing/t.ab\"\n",
+            ),
+        ],
+    );
+    install(&f, &project, &Options::default()).unwrap();
+    assert!(
+        project
+            .join("example.com/x/b/lib/example.com/x/c/c.ab")
+            .is_file()
+    );
+    assert!(!project.join("example.com/x/b/example.com").exists());
+}

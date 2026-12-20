@@ -38,7 +38,9 @@ pub fn commit(root: &Path, name: &str, files: &[(&str, &str)]) -> String {
         git(&dir, &["init", "-q"]);
     }
     for (path, content) in files {
-        fs::write(dir.join(path), content).unwrap();
+        let path = dir.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
     }
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "c"]);

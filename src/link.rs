@@ -1,12 +1,12 @@
 //! Amber resolves `import … from "github.com/o/r/f.ab"` against the importing file's directory,
 //! so Jura puts a `github.com/o/r` link there, pointing at the package in the vendor.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::imports::{self, PackageImport};
+use crate::imports;
 use crate::lock::Lockfile;
 use crate::manifest::Name;
 use crate::resolve::package_dir;
@@ -57,7 +57,7 @@ pub enum Mode {
 /// Each link to make, from its path to the package directory it stands for.
 pub type Plan = BTreeMap<PathBuf, PathBuf>;
 
-/// The links the project and every locked package need; `previous` lists last run's links.
+/// The links the project's imports need, followed into packages; `previous` lists old links.
 ///
 /// # Errors
 ///
@@ -69,14 +69,12 @@ pub fn plan(
     lockfile: &Lockfile,
     previous: &BTreeSet<PathBuf>,
 ) -> Result<Plan, Error> {
-    let mut plan = Plan::new();
-    let ctx = Context { vendor, previous };
-    ctx.add_files(&mut plan, root, roots, "Jura.toml")?;
+    let mut owners: HashMap<PathBuf, Owner> = HashMap::new();
     for package in &lockfile.packages {
         let Some(name) = Name::parse(&package.name) else {
             continue;
         };
-        let deps: BTreeMap<Name, String> = package
+        let deps = package
             .dependencies
             .iter()
             .filter_map(|dep| {
@@ -84,67 +82,79 @@ pub fn plan(
                 Some((Name::parse(dep_name)?, rev.to_owned()))
             })
             .collect();
-        let dir = package_dir(vendor, &name, &package.rev);
-        let owner = format!("{name} at {}", short(&package.rev));
-        ctx.add_files(&mut plan, &dir, &deps, &owner)?;
+        let label = format!("{name} at {}", short(&package.rev));
+        owners.insert(
+            package_dir(vendor, &name, &package.rev),
+            Owner { label, deps },
+        );
+    }
+    let root_owner = Owner {
+        label: crate::manifest::FILE_NAME.to_owned(),
+        deps: roots.clone(),
+    };
+
+    let mut plan = Plan::new();
+    let mut queue: Vec<(PathBuf, Option<PathBuf>)> = imports::amber_files(root)?
+        .into_iter()
+        .filter(|file| !previous.iter().any(|link| file.starts_with(link)))
+        .map(|file| (file, None))
+        .collect();
+    let mut seen = HashSet::new();
+    while let Some((file, package)) = queue.pop() {
+        if !seen.insert(file.clone()) {
+            continue;
+        }
+        let owner = package
+            .as_ref()
+            .and_then(|dir| owners.get(dir))
+            .unwrap_or(&root_owner);
+        let source = fs::read_to_string(&file).map_err(|source| Error::Io {
+            path: file.clone(),
+            source,
+        })?;
+        let parent = file.parent().unwrap_or(root).to_owned();
+        for (path, line) in imports::import_paths(&source) {
+            if let Some((dep, inner)) = imports::split_package_path(&path) {
+                let Some(rev) = owner.deps.get(&dep) else {
+                    return Err(Error::Undeclared {
+                        file,
+                        line,
+                        package: dep,
+                        owner: owner.label.clone(),
+                    });
+                };
+                let target = package_dir(vendor, &dep, rev);
+                let target_file = target.join(&inner);
+                if !target_file.is_file() {
+                    return Err(Error::MissingFile {
+                        file,
+                        line,
+                        package: dep,
+                        path: inner,
+                        rev: short(rev).to_owned(),
+                    });
+                }
+                plan.insert(parent.join(dep.as_str()), target.clone());
+                queue.push((target_file, Some(target)));
+            } else if !path.starts_with("std/") {
+                let relative = parent.join(&path);
+                if relative.is_file() {
+                    queue.push((relative, package.clone()));
+                }
+            }
+        }
     }
     Ok(plan)
 }
 
+/// A package, or the project, as the owner of the files it imports from.
+struct Owner {
+    label: String,
+    deps: BTreeMap<Name, String>,
+}
+
 fn short(rev: &str) -> &str {
     rev.get(..12).unwrap_or(rev)
-}
-
-/// What every directory's links are worked out against.
-struct Context<'a> {
-    vendor: &'a Path,
-    /// Links from the previous run, whose files (copies) are not the project's own.
-    previous: &'a BTreeSet<PathBuf>,
-}
-
-impl Context<'_> {
-    fn add_files(
-        &self,
-        plan: &mut Plan,
-        dir: &Path,
-        deps: &BTreeMap<Name, String>,
-        owner: &str,
-    ) -> Result<(), Error> {
-        let vendor = self.vendor;
-        let files = imports::amber_files(dir)?
-            .into_iter()
-            .filter(|file| !self.previous.iter().any(|link| file.starts_with(link)));
-        for file in files {
-            for PackageImport {
-                package,
-                file: path,
-                line,
-            } in imports::package_imports_in(&file)?
-            {
-                let Some(rev) = deps.get(&package) else {
-                    return Err(Error::Undeclared {
-                        file,
-                        line,
-                        package,
-                        owner: owner.to_owned(),
-                    });
-                };
-                let target = package_dir(vendor, &package, rev);
-                if !target.join(&path).is_file() {
-                    return Err(Error::MissingFile {
-                        file,
-                        line,
-                        package,
-                        path,
-                        rev: short(rev).to_owned(),
-                    });
-                }
-                let parent = file.parent().unwrap_or(dir);
-                plan.insert(parent.join(package.as_str()), target);
-            }
-        }
-        Ok(())
-    }
 }
 
 /// Reads the links a previous run made, as absolute paths.
