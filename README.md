@@ -10,6 +10,12 @@ Planned for the first release:
 - Imports written as `github.com/owner/repo/path/file.ab` resolve the same way
   in a library's own checkout and where it is installed as a dependency.
 
+## Installation
+
+Download the archive for your platform from the [releases](https://github.com/chaotic-ground/jura/releases)
+(Linux and macOS, x86_64 and arm64) and put `jura` on your `PATH`, or build it with
+`cargo install --git https://github.com/chaotic-ground/jura`.
+
 ## Usage
 
 Declare dependencies in `Jura.toml`:
