@@ -3,8 +3,6 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-mod init;
-
 /// A dependency manager for Amber.
 #[derive(Parser)]
 #[command(version, about)]
@@ -26,7 +24,7 @@ enum Command {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
-        Command::Init { path } => init::run(&path),
+        Command::Init { path } => jura::init::run(&path),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
