@@ -25,3 +25,5 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# The Amber grammar is not on crates.io; Cargo.toml pins its commit.
+allow-git = ["https://github.com/amber-lang/tree-sitter-amber"]
