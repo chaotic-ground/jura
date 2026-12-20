@@ -38,10 +38,8 @@ pub struct PackageImport {
     pub line: usize,
 }
 
-/// Splits an import path into a package and a file in it, if it names a package.
-///
-/// Relative paths (`./x.ab`, `lib/x.ab`) and `std/...` do not name one: the first segment
-/// must look like a host, with a dot in it.
+/// Splits an import path into a package and a file in it. Relative and `std/` paths name no
+/// package: the first segment must be a host, with a dot in it.
 #[must_use]
 pub fn split_package_path(path: &str) -> Option<(Name, String)> {
     let mut parts = path.splitn(4, '/');
@@ -53,9 +51,7 @@ pub fn split_package_path(path: &str) -> Option<(Name, String)> {
     Some((name, file.to_owned()))
 }
 
-/// The paths of every import statement in `source`, with their 1-based lines.
-///
-/// A file with syntax errors still yields the imports tree-sitter could recover.
+/// Every import path in `source` with its 1-based line, including those in broken code.
 ///
 /// # Panics
 ///
@@ -105,8 +101,7 @@ pub fn package_imports(source: &str) -> Vec<PackageImport> {
         .collect()
 }
 
-/// Every `.ab` file under `root`, skipping what git ignores, hidden directories and the vendor
-/// directory.
+/// Every `.ab` file under `root`, skipping git-ignored paths, hidden directories and vendor.
 ///
 /// # Errors
 ///
