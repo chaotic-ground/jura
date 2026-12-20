@@ -105,8 +105,7 @@ impl Lockfile {
         Ok(Some(lockfile))
     }
 
-    /// Serializes the lockfile with its packages and their dependencies sorted, so the same
-    /// graph always gives the same text.
+    /// Serializes the lockfile sorted, so the same graph always gives the same text.
     ///
     /// # Panics
     ///
