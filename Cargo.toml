@@ -2,7 +2,7 @@
 name = "jura"
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 description = "A dependency manager for Amber with transitive dependencies and a lockfile"
 repository = "https://github.com/chaotic-ground/jura"
@@ -11,9 +11,17 @@ categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
+dirs = "7.0.0"
+gix = { version = "0.91", default-features = false, features = [
+  "blocking-http-transport-reqwest-rust-tls",
+  "revision",
+  "sha1",
+] }
+hex = "0.4.3"
 ignore = "0.4.35"
 miette = { version = "7.6.0", features = ["fancy"] }
 serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
 thiserror = "2.0.21"
 toml = "1.2.3"
 tree-sitter = "0.27"
