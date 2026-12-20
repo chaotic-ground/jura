@@ -1,0 +1,15 @@
+# Run `lefthook install` once after cloning to set up the git hooks.
+---
+pre-commit:
+  commands:
+    rustfmt:
+      glob: "*.rs"
+      run: cargo fmt --all
+      stage_fixed: true
+
+pre-push:
+  commands:
+    cargo-clippy:
+      run: cargo clippy --all-targets --locked -- -D warnings
+    cargo-test:
+      run: cargo test --locked

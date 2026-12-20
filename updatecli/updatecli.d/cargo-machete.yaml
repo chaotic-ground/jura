@@ -1,0 +1,45 @@
+---
+name: "build(deps): bump cargo-machete"
+pipelineid: cargo-machete
+
+scms:
+  default:
+    kind: github
+    spec:
+      owner: chaotic-ground
+      repository: jura
+      branch: main
+      user: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+
+actions:
+  default:
+    kind: github/pullrequest
+    scmid: default
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  release:
+    name: Latest cargo-machete release
+    kind: githubrelease
+    spec:
+      owner: bnjbvr
+      repository: cargo-machete
+      versionfilter:
+        kind: semver
+    # cargo install takes the bare version, without any "v" a release tag carries.
+    transformers:
+      - trimprefix: v
+
+targets:
+  tool-versions:
+    name: 'build(deps): bump cargo-machete to {{ source "release" }}'
+    kind: file
+    scmid: default
+    sourceid: release
+    spec:
+      file: .tool-versions
+      matchpattern: '(?m)^cargo-machete .*$'
+      replacepattern: 'cargo-machete {{ source "release" }}'
