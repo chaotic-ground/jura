@@ -195,3 +195,23 @@ fn follows_imports_into_packages_and_skips_the_rest() {
     );
     assert!(!project.join("example.com/x/b/example.com").exists());
 }
+
+#[test]
+fn links_relative_imports_from_their_real_directory() {
+    let (f, project) = setup();
+    write(
+        &project,
+        "lib.ab",
+        "import { b } from \"example.com/x/b/b.ab\"\n",
+    );
+    write(
+        &project,
+        "tests/lib.ab",
+        "import { b } from \"../lib.ab\"\n",
+    );
+    fs::remove_file(project.join("main.ab")).unwrap();
+    fs::remove_dir_all(project.join("src")).unwrap();
+    install(&f, &project, &Options::default()).unwrap();
+    assert!(project.join("example.com/x/b/b.ab").is_file());
+    assert!(!project.join("tests/example.com").exists());
+}
