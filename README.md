@@ -75,7 +75,6 @@ Jura 0.1 rejects a manifest with `[package]`, also in a dependency.
 
 ### Other commands
 
-
 - `jura add github.com/owner/repo@ref` adds a dependency and installs.
   `--tag`, `--branch` or `--rev` says what the ref is; `--dev` adds it to `[dev-dependencies]`.
 - `jura remove github.com/owner/repo` removes it and installs.
