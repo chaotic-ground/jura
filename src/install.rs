@@ -168,3 +168,42 @@ fn subdirs(dir: &Path) -> io::Result<Vec<PathBuf>> {
     }
     Ok(dirs)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lock::Package;
+
+    #[test]
+    fn prunes_revisions_the_lockfile_lacks() {
+        let dir = tempfile::tempdir().unwrap();
+        let vendor = dir.path().join(VENDOR_DIR);
+        let kept = vendor.join("github.com/a/a/1111");
+        let stale = vendor.join("github.com/a/a/2222");
+        let gone = vendor.join("example.org/b/b/3333");
+        for path in [&kept, &stale, &gone] {
+            fs::create_dir_all(path).unwrap();
+            fs::write(path.join("main.ab"), "").unwrap();
+        }
+        let lockfile = Lockfile {
+            packages: vec![Package {
+                name: "github.com/a/a".into(),
+                rev: "1111".into(),
+                requested: "main".into(),
+                checksum: None,
+                dependencies: Vec::new(),
+            }],
+            ..Lockfile::default()
+        };
+        prune_vendor(&vendor, &lockfile).unwrap();
+        assert!(kept.join("main.ab").is_file());
+        assert!(!stale.exists());
+        assert!(!vendor.join("example.org").exists());
+    }
+
+    #[test]
+    fn pruning_without_a_vendor_directory_does_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        prune_vendor(&dir.path().join(VENDOR_DIR), &Lockfile::default()).unwrap();
+    }
+}
