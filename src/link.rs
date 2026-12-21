@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::imports;
 use crate::lock::Lockfile;
@@ -137,7 +137,7 @@ pub fn plan(
                 plan.insert(parent.join(dep.as_str()), target.clone());
                 queue.push((target_file, Some(target)));
             } else if !path.starts_with("std/") {
-                let relative = parent.join(&path);
+                let relative = normalize(&parent.join(&path));
                 if relative.is_file() {
                     queue.push((relative, package.clone()));
                 }
@@ -145,6 +145,23 @@ pub fn plan(
         }
     }
     Ok(plan)
+}
+
+/// Resolves `.` and `..` in `path` without touching the disk, so `tests/../a.ab` is `a.ab`.
+fn normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir
+                if matches!(out.components().next_back(), Some(Component::Normal(_))) =>
+            {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// A package, or the project, as the owner of the files it imports from.

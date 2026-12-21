@@ -95,6 +95,16 @@ fn links_every_importing_directory_and_package() {
 }
 
 #[test]
+fn links_imports_reached_through_a_parent_directory() {
+    let (f, project) = setup();
+    fs::remove_file(project.join("src/deep/x.ab")).unwrap();
+    write(&project, "tests/t.ab", "import { b } from \"../main.ab\"\n");
+    install(&f, &project, &Options::default()).unwrap();
+    assert!(project.join("example.com/x/b/b.ab").is_file());
+    assert!(!project.join("tests/example.com").exists());
+}
+
+#[test]
 fn removes_links_no_longer_needed() {
     let (f, project) = setup();
     install(&f, &project, &Options::default()).unwrap();
