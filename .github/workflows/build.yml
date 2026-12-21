@@ -9,6 +9,12 @@ on:
       tag:
         type: string
         required: true
+  # Attaches binaries to a release that was published without them.
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
   pull_request:
     paths:
       - .github/workflows/build.yml
