@@ -1,4 +1,4 @@
-//! `Jura.toml`: the dependencies a package asks for.
+//! `Jura.toml`: a package's version and the dependencies it asks for.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -6,6 +6,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use semver::Version;
 use serde::Deserialize;
 
 /// The manifest's file name.
@@ -94,6 +95,8 @@ impl fmt::Display for GitRef {
 /// A parsed `Jura.toml`.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Manifest {
+    /// The version in `[package]`, if the manifest has that table.
+    pub version: Option<Version>,
     pub dependencies: BTreeMap<Name, GitRef>,
     pub dev_dependencies: BTreeMap<Name, GitRef>,
 }
@@ -101,10 +104,17 @@ pub struct Manifest {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Raw {
+    package: Option<RawPackage>,
     #[serde(default)]
     dependencies: BTreeMap<String, RawRef>,
     #[serde(default, rename = "dev-dependencies")]
     dev_dependencies: BTreeMap<String, RawRef>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawPackage {
+    version: Version,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +153,7 @@ impl Manifest {
             source,
         })?;
         Ok(Self {
+            version: raw.package.map(|package| package.version),
             dependencies: convert(raw.dependencies, path)?,
             dev_dependencies: convert(raw.dev_dependencies, path)?,
         })
@@ -232,6 +243,22 @@ mod tests {
     fn empty_manifest() {
         let manifest = Manifest::parse("", Path::new(FILE_NAME)).unwrap();
         assert_eq!(manifest, Manifest::default());
+    }
+
+    #[test]
+    fn reads_the_version() {
+        let text = "[package]\nversion = \"1.2.3-rc.1\"\n";
+        let manifest = Manifest::parse(text, Path::new(FILE_NAME)).unwrap();
+        assert_eq!(manifest.version, Some("1.2.3-rc.1".parse().unwrap()));
+    }
+
+    #[test]
+    fn rejects_bad_package_tables() {
+        for bad in ["", "version = \"1.2\"", "version = \"1.2.3\"\nnmae = \"x\""] {
+            let text = format!("[package]\n{bad}\n");
+            let error = Manifest::parse(&text, Path::new(FILE_NAME)).unwrap_err();
+            assert!(matches!(error, Error::Parse { .. }), "{bad}");
+        }
     }
 
     #[test]

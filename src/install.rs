@@ -9,6 +9,7 @@ use crate::imports::VENDOR_DIR;
 use crate::link::{self, Mode};
 use crate::lock::{self, Lockfile};
 use crate::manifest::{self, Manifest, Name};
+use crate::package;
 use crate::resolve::{self, Update};
 use crate::source::Source;
 
@@ -35,6 +36,12 @@ pub enum Error {
     #[error("more than one revision of {}", .0.join(", "))]
     #[diagnostic(help("align the refs these packages are required at, or drop --strict"))]
     Duplicates(Vec<String>),
+    #[error("cannot write {}", path.display())]
+    Module {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
     #[error("cannot clean up {}", path.display())]
     Io {
         path: PathBuf,
@@ -108,6 +115,7 @@ pub fn run(start: &Path, options: &Options, source: &mut dyn Source) -> Result<R
         resolution.lockfile.write(&lock_path)?;
     }
 
+    write_modules(&root, &manifest, &vendor, &resolution.lockfile)?;
     let plan = link::plan(
         &root,
         &vendor,
@@ -124,6 +132,36 @@ pub fn run(start: &Path, options: &Options, source: &mut dyn Source) -> Result<R
         links: plan.len(),
         duplicates: resolution.duplicates,
     })
+}
+
+/// Writes the module with the version of the project, and of every package, into each of them.
+fn write_modules(
+    root: &Path,
+    manifest: &Manifest,
+    vendor: &Path,
+    lockfile: &Lockfile,
+) -> Result<(), Error> {
+    let write = |dir: &Path, manifest: &Manifest| {
+        package::write_module(dir, manifest.version.as_ref()).map_err(|source| Error::Module {
+            path: package::module_path(dir),
+            source,
+        })
+    };
+    write(root, manifest)?;
+    for package in &lockfile.packages {
+        let Some(name) = Name::parse(&package.name) else {
+            continue;
+        };
+        let dir = resolve::package_dir(vendor, &name, &package.rev);
+        let path = dir.join(manifest::FILE_NAME);
+        let manifest = if path.is_file() {
+            Manifest::read(&path)?
+        } else {
+            Manifest::default()
+        };
+        write(&dir, &manifest)?;
+    }
+    Ok(())
 }
 
 /// Removes package revisions the lockfile no longer has from the vendor directory.

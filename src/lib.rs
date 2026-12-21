@@ -7,5 +7,6 @@ pub mod install;
 pub mod link;
 pub mod lock;
 pub mod manifest;
+pub mod package;
 pub mod resolve;
 pub mod source;
