@@ -71,8 +71,7 @@ pub fn package_dir(vendor: &Path, name: &Name, rev: &str) -> PathBuf {
     vendor.join(name.as_str()).join(rev)
 }
 
-/// `sha256:` and a digest of the path, kind and content of every file under `dir` but `skip` and
-/// the module Jura writes.
+/// `sha256:` and a digest of every file under `dir` but `skip` and the module Jura writes.
 ///
 /// # Errors
 ///
