@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/chaotic-ground/jura/compare/v0.1.0...v0.1.1) (2026-12-21)
+
+
+### Bugfixes
+
+* link relative imports from their real directory ([#16](https://github.com/chaotic-ground/jura/issues/16)) ([9864eec](https://github.com/chaotic-ground/jura/commit/9864eecbffd8f710fffc35fdd55f1cc19030d70a))
+
 ## 0.1.0 (2026-12-20)
 
 
