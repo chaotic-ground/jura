@@ -117,19 +117,19 @@ pub fn add(path: &Path, table: Section, name: &Name, git_ref: &GitRef) -> Result
     };
     let item = match git_ref {
         GitRef::Named(text) => value(text.as_str()),
-        GitRef::Branch(text) | GitRef::Tag(text) | GitRef::Rev(text) => {
-            let key = match git_ref {
-                GitRef::Branch(_) => "branch",
-                GitRef::Tag(_) => "tag",
-                _ => "rev",
-            };
-            let mut inline = InlineTable::new();
-            inline.insert(key, text.as_str().into());
-            value(inline)
-        }
+        GitRef::Branch(text) => detailed("branch", text),
+        GitRef::Tag(text) => detailed("tag", text),
+        GitRef::Rev(text) => detailed("rev", text),
     };
     deps.insert(name.as_str(), item);
     write(path, &document)
+}
+
+/// An inline table with one key, such as `{ tag = "v1" }`.
+fn detailed(key: &str, text: &str) -> Item {
+    let mut inline = InlineTable::new();
+    inline.insert(key, text.into());
+    value(inline)
 }
 
 /// Removes `name` from every dependency table of the manifest at `path`.
@@ -217,6 +217,31 @@ mod tests {
         remove(&path, &c).unwrap();
         assert!(Manifest::read(&path).unwrap().dev_dependencies.is_empty());
         assert!(matches!(remove(&path, &c), Err(Error::NotFound { .. })));
+    }
+
+    #[test]
+    fn writes_branches_and_revs_as_inline_tables() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(manifest::FILE_NAME);
+        let a = Name::parse("github.com/a/a").unwrap();
+        let b = Name::parse("github.com/a/b").unwrap();
+        add(
+            &path,
+            Section::Dependencies,
+            &a,
+            &GitRef::Branch("dev".into()),
+        )
+        .unwrap();
+        add(&path, Section::Dependencies, &b, &GitRef::Rev("abc".into())).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            text,
+            "[dependencies]\n\"github.com/a/a\" = { branch = \"dev\" }\n\
+             \"github.com/a/b\" = { rev = \"abc\" }\n"
+        );
+        let manifest = Manifest::read(&path).unwrap();
+        assert_eq!(manifest.dependencies[&a], GitRef::Branch("dev".into()));
+        assert_eq!(manifest.dependencies[&b], GitRef::Rev("abc".into()));
     }
 
     #[test]
