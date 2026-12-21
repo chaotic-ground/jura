@@ -1,3 +1,8 @@
+import {
+  id = "jura:30117104"
+  to = github_repository_ruleset.default
+}
+
 resource "github_repository_ruleset" "default" {
   name        = "default"
   repository  = github_repository.this.name
