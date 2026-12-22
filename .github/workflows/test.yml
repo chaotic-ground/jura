@@ -68,3 +68,35 @@ jobs:
           amber-version: ${{ steps.version.outputs.amber }}
 
       - run: AMBER="$(command -v amber)" cargo test --locked --test amber -- --ignored
+
+  # Runs an Android build in Termux's own image; Android is the only target with TLS code of its own.
+  termux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_TARGET: x86_64-linux-android
+      # termux/termux-docker:x86_64
+      IMAGE: termux/termux-docker@sha256:828fff1205f91d55b54ff9c6dd9e4db144dda318ef27220ced85f7d6d7edb848
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+        with:
+          target: ${{ env.CARGO_BUILD_TARGET }}
+      # The runner image ships the NDK; 24 is Android 7, the oldest Termux supports.
+      - run: |
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_x86_64_linux_android=$bin/x86_64-linux-android24-clang"
+            echo "AR_x86_64_linux_android=$bin/llvm-ar"
+            echo "CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$bin/x86_64-linux-android24-clang"
+          } >> "$GITHUB_ENV"
+      - run: cargo clippy --locked -- -D warnings
+      - run: cargo build --locked
+      - run: |
+          docker run --rm -v "$PWD/target/$CARGO_BUILD_TARGET/debug/jura:/jura:ro" "$IMAGE" bash -euc '
+            mkdir ~/project && cd ~/project
+            /jura add github.com/chaotic-ground/amber-json-escape@v0.1.0
+            test -f Jura.lock
+          '

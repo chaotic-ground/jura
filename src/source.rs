@@ -115,9 +115,16 @@ impl GitSource {
                 gix::remote::Direction::Fetch,
             )
             .map_err(|e| git(e.into()))?;
-        remote
+        let connection = remote
             .connect(gix::remote::Direction::Fetch)
-            .map_err(|e| git(e.into()))?
+            .map_err(|e| git(e.into()))?;
+        #[cfg(target_os = "android")]
+        let connection = match crate::android::transport_options(&repo, &(self.url)(name)) {
+            Ok(Some(options)) => connection.with_transport_options(options),
+            Ok(None) => connection,
+            Err(e) => return Err(git(e)),
+        };
+        connection
             .prepare_fetch(
                 gix::progress::Discard,
                 gix::remote::ref_map::Options::default(),
