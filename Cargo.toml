@@ -11,7 +11,7 @@ categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 # Not on crates.io, like the grammar below. LGPL-3.0-only, unlike Jura itself.
-abway = { git = "https://github.com/chaotic-ground/abway", rev = "3bb2d34bb828392aac82dd930c4b6292142def3d", version = "0.1.0" }
+abway = { git = "https://github.com/chaotic-ground/abway", rev = "946b73f7b70cda69caea5d1838065db0a6695123", version = "0.1.0" }
 clap = { version = "4.6.10", features = ["derive"] }
 dirs = "7.0.0"
 gix = { version = "0.91", default-features = false, features = [

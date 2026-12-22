@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "abway"
 version = "0.1.0"
-source = "git+https://github.com/chaotic-ground/abway?rev=3bb2d34bb828392aac82dd930c4b6292142def3d#3bb2d34bb828392aac82dd930c4b6292142def3d"
+source = "git+https://github.com/chaotic-ground/abway?rev=946b73f7b70cda69caea5d1838065db0a6695123#946b73f7b70cda69caea5d1838065db0a6695123"
 dependencies = [
  "tree-sitter",
  "tree-sitter-amber",

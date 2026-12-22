@@ -77,9 +77,10 @@ Jura 0.1 rejects a manifest with `[package]`, also in a dependency.
 
 ### Packages written for an older Amber
 
-Amber changes between releases, so a package written for 0.5 may not compile, or may behave
+Amber changes between releases, so a package written for 0.4 may not compile, or may behave
 differently, in a program written for 0.6.
-Jura can convert such packages with [abway](https://github.com/chaotic-ground/abway).
+Jura can convert such packages, from Amber 0.3 on, with
+[abway](https://github.com/chaotic-ground/abway).
 It is off by default; turn it on in the `Jura.toml` of the project:
 
 ```toml
@@ -90,7 +91,7 @@ amber = "0.6"      # the Amber this project is written for
 enabled = true
 
 [abway.from]       # for packages that do not say it themselves
-"github.com/owner/old-library" = "0.5"
+"github.com/owner/old-library" = "0.4"
 ```
 
 `jura install` then converts every package written for an older Amber than the project's,
