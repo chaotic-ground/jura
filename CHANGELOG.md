@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/chaotic-ground/jura/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* convert dependencies written for an older Amber ([#25](https://github.com/chaotic-ground/jura/issues/25)) ([1d9cc9c](https://github.com/chaotic-ground/jura/commit/1d9cc9c1ab1a4c0d79e76634cca20f28170318a0))
+
+
+### Bugfixes
+
+* fetch over HTTPS on Android (Termux) ([#23](https://github.com/chaotic-ground/jura/issues/23)) ([3ac53ba](https://github.com/chaotic-ground/jura/commit/3ac53ba4b8a1ed8adcdb41542aca429097641fe6))
+
 ## [0.2.0](https://github.com/chaotic-ground/jura/compare/v0.1.1...v0.2.0) (2026-12-22)
 
 
