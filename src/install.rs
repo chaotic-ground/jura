@@ -5,6 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::convert::{self, Packages};
 use crate::imports::VENDOR_DIR;
 use crate::link::{self, Mode};
 use crate::lock::{self, Lockfile};
@@ -30,6 +31,9 @@ pub enum Error {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Link(#[from] link::Error),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Convert(#[from] convert::Error),
     #[error("{} is missing or out of date", lock::FILE_NAME)]
     #[diagnostic(help("run `jura install` without --locked and commit the lockfile"))]
     Locked,
@@ -69,6 +73,10 @@ pub struct Report {
     pub packages: usize,
     pub links: usize,
     pub duplicates: BTreeMap<Name, BTreeSet<String>>,
+    /// The packages converted for the project's Amber, with the versions from and to.
+    pub converted: BTreeMap<Name, (String, String)>,
+    /// With `[abway]` enabled, the packages whose Amber version is not known.
+    pub unknown_amber: BTreeSet<Name>,
 }
 
 /// Installs the dependencies of the project whose `Jura.toml` is at or above `start`.
@@ -116,21 +124,27 @@ pub fn run(start: &Path, options: &Options, source: &mut dyn Source) -> Result<R
     }
 
     write_modules(&root, &manifest, &vendor, &resolution.lockfile)?;
+    let mut packages = Packages::fetched(&vendor, &resolution.lockfile);
+    if manifest.abway.enabled {
+        packages.convert(&root, &manifest, &skip)?;
+    }
     let plan = link::plan(
         &root,
-        &vendor,
+        &packages,
         &resolution.roots,
         &resolution.lockfile,
         &skip,
     )?;
     link::apply(&root, &vendor, &plan, options.mode)?;
-    prune_vendor(&vendor, &resolution.lockfile)?;
+    prune_vendor(&vendor, &resolution.lockfile, &packages)?;
     Ok(Report {
         root,
         lockfile_written: changed,
         packages: resolution.lockfile.packages.len(),
         links: plan.len(),
         duplicates: resolution.duplicates,
+        converted: packages.converted,
+        unknown_amber: packages.unknown,
     })
 }
 
@@ -164,8 +178,9 @@ fn write_modules(
     Ok(())
 }
 
-/// Removes package revisions the lockfile no longer has from the vendor directory.
-fn prune_vendor(vendor: &Path, lockfile: &Lockfile) -> Result<(), Error> {
+/// Removes package revisions the lockfile no longer has, and converted copies no longer used,
+/// from the vendor directory.
+fn prune_vendor(vendor: &Path, lockfile: &Lockfile, packages: &Packages) -> Result<(), Error> {
     if !vendor.is_dir() {
         return Ok(());
     }
@@ -173,6 +188,7 @@ fn prune_vendor(vendor: &Path, lockfile: &Lockfile) -> Result<(), Error> {
         .packages
         .iter()
         .filter_map(|p| Name::parse(&p.name).map(|n| resolve::package_dir(vendor, &n, &p.rev)))
+        .chain(packages.dirs().map(Path::to_owned))
         .collect();
     let io = |path: &Path| {
         let path = path.to_owned();

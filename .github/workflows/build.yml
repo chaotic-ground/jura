@@ -54,6 +54,11 @@ jobs:
           cargo build --release --locked --target "$TARGET"
           mkdir dist
           cp README.md LICENSE-APACHE LICENSE-MIT "target/$TARGET/release/jura" dist/
+          # abway is linked in and has a license of its own.
+          abway="$(cargo metadata --format-version 1 --locked |
+            jq -r '.packages[] | select(.name == "abway") | .manifest_path')"
+          cp "$(dirname "$abway")/LICENSE.md" dist/LICENSE-abway.md
+          cp "$(dirname "$abway")/COPYING" dist/COPYING-abway
           tar -czf "jura-$TARGET.tar.gz" -C dist .
       - if: inputs.tag != ''
         env:
