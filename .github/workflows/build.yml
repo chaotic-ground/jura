@@ -58,6 +58,7 @@ jobs:
           abway="$(cargo metadata --format-version 1 --locked |
             jq -r '.packages[] | select(.name == "abway") | .manifest_path')"
           cp "$(dirname "$abway")/LICENSE.md" dist/LICENSE-abway.md
+          cp "$(dirname "$abway")/COPYING" dist/COPYING-abway
           tar -czf "jura-$TARGET.tar.gz" -C dist .
       - if: inputs.tag != ''
         env:

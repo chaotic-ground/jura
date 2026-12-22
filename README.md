@@ -120,4 +120,4 @@ Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-M
 
 Release binaries also contain [abway](https://github.com/chaotic-ground/abway), under the
 [LGPL-3.0](https://github.com/chaotic-ground/abway/blob/main/LICENSE.md);
-`Cargo.toml` names the commit of its source, and the archives include its license.
+`Cargo.toml` names the commit of its source, and the archives include its license texts.
