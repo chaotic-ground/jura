@@ -1,6 +1,5 @@
-//! Converting packages written for an older Amber with abway, into copies beside the originals.
-//!
-//! The originals stay as fetched, so the checksums in `Jura.lock` keep their meaning.
+//! Converting packages written for an older Amber with abway, into copies beside the originals,
+//! which stay as fetched so the checksums in `Jura.lock` keep their meaning.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -81,13 +80,11 @@ impl Packages {
         self.dirs.values().map(PathBuf::as_path)
     }
 
-    /// Converts the packages written for an older Amber than the project at `root`; the copies
-    /// leave out the paths in `skip`.
+    /// Converts packages older than the project at `root`; the copies leave out `skip`.
     ///
     /// # Errors
     ///
-    /// Fails when the project's Amber version is not known, a version `Jura.toml` gives is not
-    /// one abway knows, or a file cannot be read or written.
+    /// Fails when the project's Amber is not known to abway, or a file cannot be read or written.
     pub fn convert(
         &mut self,
         root: &Path,

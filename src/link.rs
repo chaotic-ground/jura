@@ -64,8 +64,7 @@ pub type Plan = BTreeMap<PathBuf, PathBuf>;
 ///
 /// # Errors
 ///
-/// Fails when an Amber file cannot be read or imports an undeclared package, a missing
-/// file, or a file that could not be converted.
+/// Fails when an Amber file cannot be read, or an import is undeclared, missing or unconverted.
 pub fn plan(
     root: &Path,
     packages: &Packages,
