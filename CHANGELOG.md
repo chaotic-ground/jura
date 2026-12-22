@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/chaotic-ground/jura/compare/v0.1.1...v0.2.0) (2026-12-22)
+
+
+### Features
+
+* let a package's code read its version from Jura.toml ([#21](https://github.com/chaotic-ground/jura/issues/21)) ([36e86b0](https://github.com/chaotic-ground/jura/commit/36e86b058349a8051bcf874a17cce7d83782b44b))
+
 ## [0.1.1](https://github.com/chaotic-ground/jura/compare/v0.1.0...v0.1.1) (2026-12-21)
 
 
