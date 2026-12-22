@@ -1998,6 +1998,8 @@ dependencies = [
  "junction",
  "miette",
  "pathdiff",
+ "reqwest",
+ "rustls-native-certs",
  "semver",
  "serde",
  "sha2",

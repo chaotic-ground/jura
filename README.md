@@ -15,6 +15,8 @@ Planned for the first release:
 Download the archive for your platform from the [releases](https://github.com/chaotic-ground/jura/releases)
 (Linux and macOS, x86_64 and arm64) and put `jura` on your `PATH`, or build it with
 `cargo install --git https://github.com/chaotic-ground/jura`.
+On Android, build it in [Termux](https://termux.dev); it reads the CA certificates of Termux's
+`ca-certificates` package, or those `SSL_CERT_FILE` names.
 
 ## Usage
 
