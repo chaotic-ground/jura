@@ -51,7 +51,29 @@ When two packages need different commits of a third, both are kept and Jura warn
 - `--strict` fails if a package is needed at more than one commit.
 - `--copy` copies packages instead of linking them. Links are directory junctions on Windows.
 
-Other commands:
+### Package version
+
+A package can keep its version in `Jura.toml`, as a [semantic version](https://semver.org):
+
+```toml
+[package]
+version = "1.2.3"
+```
+
+`jura install` writes it to `.jurassic_park/package.ab`, a module the package's code imports by a
+path relative to the importing file (`../.jurassic_park/package.ab` from `src/`):
+
+```ab
+import { version } from ".jurassic_park/package.ab"
+
+echo("my-tool {version()}")
+```
+
+`amber build` then puts the version in the script, so nothing reads `Jura.toml` when it runs.
+Run `jura install` again after changing the version. A dependency's code gets its own version.
+Jura 0.1 rejects a manifest with `[package]`, also in a dependency.
+
+### Other commands
 
 - `jura add github.com/owner/repo@ref` adds a dependency and installs.
   `--tag`, `--branch` or `--rev` says what the ref is; `--dev` adds it to `[dev-dependencies]`.

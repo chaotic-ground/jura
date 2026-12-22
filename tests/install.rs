@@ -215,3 +215,55 @@ fn links_relative_imports_from_their_real_directory() {
     assert!(project.join("example.com/x/b/b.ab").is_file());
     assert!(!project.join("tests/example.com").exists());
 }
+
+#[test]
+fn writes_the_version_of_the_project_and_its_packages() {
+    let (f, project) = setup();
+    commit(
+        &f.remotes,
+        "example.com/x/b",
+        &[(
+            "Jura.toml",
+            "[package]\nversion = \"2.0.0\"\n[dependencies]\n\"example.com/x/c\" = \"main\"\n",
+        )],
+    );
+    let dependencies = fs::read_to_string(project.join("Jura.toml")).unwrap();
+    let module = project.join(".jurassic_park/package.ab");
+    let versioned = |version: &str| format!("[package]\nversion = \"{version}\"\n{dependencies}");
+
+    write(&project, "Jura.toml", &versioned("0.1.0"));
+    install(&f, &project, &Options::default()).unwrap();
+    assert!(
+        fs::read_to_string(&module)
+            .unwrap()
+            .contains("return \"0.1.0\"")
+    );
+    let inner = project.join("example.com/x/b/.jurassic_park/package.ab");
+    assert!(
+        fs::read_to_string(inner)
+            .unwrap()
+            .contains("return \"2.0.0\"")
+    );
+    assert!(
+        !project
+            .join("example.com/x/b/example.com/x/c/.jurassic_park")
+            .exists()
+    );
+
+    // The version is not locked, and the written modules do not count as edits to a package.
+    let locked = Options {
+        locked: true,
+        ..Options::default()
+    };
+    write(&project, "Jura.toml", &versioned("0.2.0"));
+    install(&f, &project, &locked).unwrap();
+    assert!(
+        fs::read_to_string(&module)
+            .unwrap()
+            .contains("return \"0.2.0\"")
+    );
+
+    write(&project, "Jura.toml", &dependencies);
+    install(&f, &project, &locked).unwrap();
+    assert!(!module.exists());
+}

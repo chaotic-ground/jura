@@ -24,11 +24,11 @@ fn run_with_amber(mode: Mode) {
         &[
             (
                 "Jura.toml",
-                "[dependencies]\n\"example.com/x/c\" = \"main\"\n",
+                "[package]\nversion = \"2.0.0\"\n[dependencies]\n\"example.com/x/c\" = \"main\"\n",
             ),
             (
                 "src/b.ab",
-                "import { c } from \"example.com/x/c/c.ab\"\npub fun b(): Text {\n    return c()\n}\n",
+                "import { c } from \"example.com/x/c/c.ab\"\nimport { version } from \"../.jurassic_park/package.ab\"\npub fun b(): Text {\n    return \"b {version()} {c()}\"\n}\n",
             ),
         ],
     );
@@ -36,12 +36,12 @@ fn run_with_amber(mode: Mode) {
     fs::create_dir_all(project.join("src")).unwrap();
     fs::write(
         project.join("Jura.toml"),
-        "[dependencies]\n\"example.com/x/b\" = \"main\"\n",
+        "[package]\nversion = \"0.1.0\"\n[dependencies]\n\"example.com/x/b\" = \"main\"\n",
     )
     .unwrap();
     fs::write(
         project.join("src/main.ab"),
-        "import { b } from \"example.com/x/b/src/b.ab\"\necho(b())\n",
+        "import { b } from \"example.com/x/b/src/b.ab\"\nimport { version } from \"../.jurassic_park/package.ab\"\necho(\"{version()} {b()}\")\n",
     )
     .unwrap();
     let options = Options {
@@ -58,7 +58,7 @@ fn run_with_amber(mode: Mode) {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stdout}{stderr}");
-    assert_eq!(stdout.trim(), "from c", "{stderr}");
+    assert_eq!(stdout.trim(), "0.1.0 b 2.0.0 from c", "{stderr}");
 }
 
 #[test]

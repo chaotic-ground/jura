@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 
 use crate::lock::{self, Lockfile};
 use crate::manifest::{self, GitRef, Manifest, Name};
+use crate::package;
 use crate::source::{self, Source};
 
 #[derive(Debug, thiserror::Error, miette::Diagnostic)]
@@ -70,7 +71,7 @@ pub fn package_dir(vendor: &Path, name: &Name, rev: &str) -> PathBuf {
     vendor.join(name.as_str()).join(rev)
 }
 
-/// `sha256:` and a digest of the path, kind and content of every file under `dir` but `skip`.
+/// `sha256:` and a digest of every file under `dir` but `skip` and the module Jura writes.
 ///
 /// # Errors
 ///
@@ -78,6 +79,8 @@ pub fn package_dir(vendor: &Path, name: &Name, rev: &str) -> PathBuf {
 pub fn checksum(dir: &Path, skip: &BTreeSet<PathBuf>) -> io::Result<String> {
     let mut files = Vec::new();
     list(dir, dir, skip, &mut files)?;
+    let module = package::module_path(dir);
+    files.retain(|file| dir.join(file) != module);
     files.sort();
     let mut hasher = Sha256::new();
     for relative in files {
