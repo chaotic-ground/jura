@@ -123,6 +123,15 @@ fn install(path: &Path, options: &Options) -> miette::Result<()> {
             revs.join(", ")
         );
     }
+    for (name, (from, to)) in &report.converted {
+        eprintln!("converted {name} from Amber {from} to {to}");
+    }
+    for name in &report.unknown_amber {
+        eprintln!(
+            "warning: {name} does not say which Amber it is written for, so it is not converted; \
+             name it in [abway.from] if it is an older one"
+        );
+    }
     let lock = if report.lockfile_written {
         "wrote Jura.lock"
     } else {

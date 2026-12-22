@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "abway"
+version = "0.1.0"
+source = "git+https://github.com/chaotic-ground/abway?rev=3bb2d34bb828392aac82dd930c4b6292142def3d#3bb2d34bb828392aac82dd930c4b6292142def3d"
+dependencies = [
+ "tree-sitter",
+ "tree-sitter-amber",
+]
+
+[[package]]
 name = "addr2line"
 version = "0.27.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1990,6 +1999,7 @@ dependencies = [
 name = "jura"
 version = "0.2.0"
 dependencies = [
+ "abway",
  "clap",
  "dirs",
  "gix",

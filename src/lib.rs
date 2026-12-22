@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "android")]
 mod android;
+pub mod convert;
 pub mod edit;
 pub mod imports;
 pub mod init;

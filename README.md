@@ -75,6 +75,37 @@ echo("my-tool {version()}")
 Run `jura install` again after changing the version. A dependency's code gets its own version.
 Jura 0.1 rejects a manifest with `[package]`, also in a dependency.
 
+### Packages written for an older Amber
+
+Amber changes between releases, so a package written for 0.5 may not compile, or may behave
+differently, in a program written for 0.6.
+Jura can convert such packages with [abway](https://github.com/chaotic-ground/abway).
+It is off by default; turn it on in the `Jura.toml` of the project:
+
+```toml
+[package]
+amber = "0.6"      # the Amber this project is written for
+
+[abway]
+enabled = true
+
+[abway.from]       # for packages that do not say it themselves
+"github.com/owner/old-library" = "0.5"
+```
+
+`jura install` then converts every package written for an older Amber than the project's,
+dependencies of dependencies included. It takes a package's version from the first of:
+
+1. the project's `[abway.from]`;
+2. `amber` in the `[package]` table of the package's `Jura.toml`;
+3. the `amber` line of the package's `.tool-versions`.
+
+A package with none of these is used as it is, with a warning.
+The project's own version may also come from its `.tool-versions`.
+Packages stay as fetched, and `Jura.lock` with them: the converted copies are kept beside them in
+`.jurassic_park/`, and imports are linked to the copies.
+The install fails if the project imports a file that abway cannot convert.
+
 ### Other commands
 
 - `jura add github.com/owner/repo@ref` adds a dependency and installs.
@@ -85,3 +116,7 @@ Jura 0.1 rejects a manifest with `[package]`, also in a dependency.
 ## License
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+
+Release binaries also contain [abway](https://github.com/chaotic-ground/abway), under the
+[LGPL-3.0](https://github.com/chaotic-ground/abway/blob/main/LICENSE.md);
+`Cargo.toml` names the commit of its source, and the archives include its license.

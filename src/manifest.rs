@@ -95,26 +95,49 @@ impl fmt::Display for GitRef {
 /// A parsed `Jura.toml`.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Manifest {
-    /// The version in `[package]`, if the manifest has that table.
+    /// The version in `[package]`, if it has one.
     pub version: Option<Version>,
+    /// The Amber version the package's code is written for, as written in `[package]`.
+    pub amber: Option<String>,
+    pub abway: Abway,
     pub dependencies: BTreeMap<Name, GitRef>,
     pub dev_dependencies: BTreeMap<Name, GitRef>,
+}
+
+/// The `[abway]` table: converting packages written for an older Amber. Only the project's counts.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Abway {
+    pub enabled: bool,
+    /// The Amber version of packages that do not say it themselves, or say it wrong.
+    pub from: BTreeMap<Name, String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Raw {
-    package: Option<RawPackage>,
+    #[serde(default)]
+    package: RawPackage,
+    #[serde(default)]
+    abway: RawAbway,
     #[serde(default)]
     dependencies: BTreeMap<String, RawRef>,
     #[serde(default, rename = "dev-dependencies")]
     dev_dependencies: BTreeMap<String, RawRef>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawPackage {
-    version: Version,
+    version: Option<Version>,
+    amber: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawAbway {
+    enabled: bool,
+    #[serde(default)]
+    from: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -153,20 +176,34 @@ impl Manifest {
             source,
         })?;
         Ok(Self {
-            version: raw.package.map(|package| package.version),
+            version: raw.package.version,
+            amber: raw.package.amber,
+            abway: Abway {
+                enabled: raw.abway.enabled,
+                from: raw
+                    .abway
+                    .from
+                    .into_iter()
+                    .map(|(name, version)| Ok((parse_name(&name, path)?, version)))
+                    .collect::<Result<_, Error>>()?,
+            },
             dependencies: convert(raw.dependencies, path)?,
             dev_dependencies: convert(raw.dev_dependencies, path)?,
         })
     }
 }
 
+fn parse_name(name: &str, path: &Path) -> Result<Name, Error> {
+    Name::parse(name).ok_or_else(|| Error::Name {
+        path: path.to_owned(),
+        name: name.to_owned(),
+    })
+}
+
 fn convert(raw: BTreeMap<String, RawRef>, path: &Path) -> Result<BTreeMap<Name, GitRef>, Error> {
     raw.into_iter()
         .map(|(name, raw_ref)| {
-            let parsed = Name::parse(&name).ok_or_else(|| Error::Name {
-                path: path.to_owned(),
-                name: name.clone(),
-            })?;
+            let parsed = parse_name(&name, path)?;
             let git_ref = match raw_ref {
                 RawRef::Named(text) => GitRef::Named(text),
                 RawRef::Detailed {
@@ -254,11 +291,23 @@ mod tests {
 
     #[test]
     fn rejects_bad_package_tables() {
-        for bad in ["", "version = \"1.2\"", "version = \"1.2.3\"\nnmae = \"x\""] {
+        for bad in ["version = \"1.2\"", "version = \"1.2.3\"\nnmae = \"x\""] {
             let text = format!("[package]\n{bad}\n");
             let error = Manifest::parse(&text, Path::new(FILE_NAME)).unwrap_err();
             assert!(matches!(error, Error::Parse { .. }), "{bad}");
         }
+    }
+
+    #[test]
+    fn reads_the_abway_table() {
+        let text = "[package]\namber = \"0.6\"\n[abway]\nenabled = true\n\
+                    [abway.from]\n\"github.com/a/b\" = \"0.4\"\n";
+        let manifest = Manifest::parse(text, Path::new(FILE_NAME)).unwrap();
+        assert_eq!(manifest.version, None);
+        assert_eq!(manifest.amber.as_deref(), Some("0.6"));
+        assert!(manifest.abway.enabled);
+        assert_eq!(manifest.abway.from[&name("github.com/a/b")], "0.4");
+        assert!(!Manifest::default().abway.enabled);
     }
 
     #[test]

@@ -72,3 +72,49 @@ fn amber_runs_a_linked_project() {
 fn amber_runs_a_copied_project() {
     run_with_amber(Mode::Copy);
 }
+
+/// The package needs `bash_version`, which Amber 0.6 removed.
+#[test]
+#[ignore = "needs an Amber compiler in AMBER"]
+fn amber_runs_a_converted_package() {
+    let amber = std::env::var("AMBER").expect("AMBER names an Amber binary");
+    let output = Command::new(&amber).arg("--version").output().unwrap();
+    let version = String::from_utf8(output.stdout).unwrap();
+    let version = version.trim().trim_start_matches("amber ");
+    let f = Fixture::new();
+    commit(
+        &f.remotes,
+        "example.com/x/b",
+        &[
+            (".tool-versions", "amber 0.5.1-alpha\n"),
+            (
+                "b.ab",
+                "import { bash_version } from \"std/env\"\npub fun b(): Bool {\n    const version = bash_version()\n    return version[0] > 2\n}\n",
+            ),
+        ],
+    );
+    let project = f.dir.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(
+        project.join("Jura.toml"),
+        format!(
+            "[package]\namber = \"{version}\"\n[abway]\nenabled = true\n[dependencies]\n\"example.com/x/b\" = \"main\"\n"
+        ),
+    )
+    .unwrap();
+    fs::write(
+        project.join("main.ab"),
+        "import { b } from \"example.com/x/b/b.ab\"\nif b() {\n    echo(\"modern\")\n}\n",
+    )
+    .unwrap();
+    install::run(&project, &Options::default(), &mut f.source()).unwrap();
+
+    let output = Command::new(&amber)
+        .args(["run", "main.ab"])
+        .current_dir(&project)
+        .output()
+        .expect("Amber runs");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "modern");
+}

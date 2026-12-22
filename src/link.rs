@@ -6,10 +6,10 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
+use crate::convert::Packages;
 use crate::imports;
 use crate::lock::Lockfile;
 use crate::manifest::Name;
-use crate::resolve::package_dir;
 
 /// The file, in the vendor directory, that lists the links Jura made, one per line, relative to
 /// the project root.
@@ -36,6 +36,9 @@ pub enum Error {
         path: String,
         rev: String,
     },
+    #[error("{} is written for an older Amber and cannot be converted", file.display())]
+    #[diagnostic(help("{reasons}"))]
+    Unconverted { file: PathBuf, reasons: String },
     #[error("cannot update {}", path.display())]
     Io {
         path: PathBuf,
@@ -57,14 +60,15 @@ pub enum Mode {
 /// Each link to make, from its path to the package directory it stands for.
 pub type Plan = BTreeMap<PathBuf, PathBuf>;
 
-/// The links the project's imports need, followed into packages; `previous` lists old links.
+/// The links the project's imports need, followed into `packages`; `previous` lists old links.
 ///
 /// # Errors
 ///
-/// Fails when an Amber file cannot be read or imports an undeclared package or a missing file.
+/// Fails when an Amber file cannot be read or imports an undeclared package, a missing
+/// file, or a file that could not be converted.
 pub fn plan(
     root: &Path,
-    vendor: &Path,
+    packages: &Packages,
     roots: &BTreeMap<Name, String>,
     lockfile: &Lockfile,
     previous: &BTreeSet<PathBuf>,
@@ -83,10 +87,9 @@ pub fn plan(
             })
             .collect();
         let label = format!("{name} at {}", short(&package.rev));
-        owners.insert(
-            package_dir(vendor, &name, &package.rev),
-            Owner { label, deps },
-        );
+        if let Some(dir) = packages.dir(&name, &package.rev) {
+            owners.insert(dir.to_owned(), Owner { label, deps });
+        }
     }
     let root_owner = Owner {
         label: crate::manifest::FILE_NAME.to_owned(),
@@ -104,6 +107,12 @@ pub fn plan(
         if !seen.insert(file.clone()) {
             continue;
         }
+        if let Some(reasons) = packages.failures.get(&file) {
+            return Err(Error::Unconverted {
+                file,
+                reasons: reasons.clone(),
+            });
+        }
         let owner = package
             .as_ref()
             .and_then(|dir| owners.get(dir))
@@ -115,7 +124,10 @@ pub fn plan(
         let parent = file.parent().unwrap_or(root).to_owned();
         for (path, line) in imports::import_paths(&source) {
             if let Some((dep, inner)) = imports::split_package_path(&path) {
-                let Some(rev) = owner.deps.get(&dep) else {
+                let found = owner.deps.get(&dep);
+                let Some((rev, target)) =
+                    found.and_then(|rev| Some((rev, packages.dir(&dep, rev)?.to_owned())))
+                else {
                     return Err(Error::Undeclared {
                         file,
                         line,
@@ -123,7 +135,6 @@ pub fn plan(
                         owner: owner.label.clone(),
                     });
                 };
-                let target = package_dir(vendor, &dep, rev);
                 let target_file = target.join(&inner);
                 if !target_file.is_file() {
                     return Err(Error::MissingFile {

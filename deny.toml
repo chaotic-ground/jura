@@ -19,6 +19,8 @@ allow = [
   "Unlicense",
   "Zlib",
 ]
+# The code that converts old packages; the release archives carry its license.
+exceptions = [{ allow = ["LGPL-3.0-only"], crate = "abway" }]
 
 [bans]
 multiple-versions = "allow"
@@ -27,5 +29,8 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# The Amber grammar is not on crates.io; Cargo.toml pins its commit.
-allow-git = ["https://github.com/amber-lang/tree-sitter-amber"]
+# Not on crates.io; Cargo.toml pins their commits.
+allow-git = [
+  "https://github.com/amber-lang/tree-sitter-amber",
+  "https://github.com/chaotic-ground/abway",
+]
